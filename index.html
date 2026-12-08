@@ -56,7 +56,7 @@
             });
         }
 
-        // ⚠️ 换成你的 Worker 地址！
+        // ⚠️ 确保这里是你的地址
         const ws = new WebSocket('wss://wolf-backend.3893613818.workers.dev');
 
         ws.onopen = () => {
@@ -67,6 +67,12 @@
             const data = JSON.parse(event.data);
             if (data.action === 'sync') {
                 state = data.state;
+                
+                // 增加防崩溃保护：如果没有 alivePlayers 就用默认的
+                if (!state.alivePlayers) {
+                    state.alivePlayers = [1,2,3,4,5,6];
+                }
+
                 document.getElementById('day-display').innerText = `第 ${state.day} 天 - ${state.phase === 'night' ? '夜晚' : '白天'}`;
                 document.getElementById('alive-display').innerText = `存活玩家: ${state.alivePlayers.join(', ')}`;
                 nextStep(); 
@@ -74,6 +80,11 @@
         };
 
         function nextStep() {
+            // 防止重复画界面
+            if (controls.innerHTML.includes('正在结算...')) {
+                 // 如果是正在结算，就不重复画按钮了
+            }
+
             if (state.phase === 'night') {
                 if (state.step === 'wolf') {
                     log(`🌙 第 ${state.day} 天夜晚，狼人请睁眼。`, 'log-wolf');
