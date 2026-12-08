@@ -2,42 +2,37 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>狼人杀 - 全知全能版</title>
+    <title>狼人杀 - 沉浸式联机版</title>
     <style>
         body { background-color: #1e1e1e; color: #fff; font-family: 'Microsoft YaHei', sans-serif; text-align: center; margin-top: 30px; }
         .game-box { width: 800px; margin: 0 auto; background: #2d2d2d; padding: 20px 30px; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
         .status-bar { display: flex; justify-content: space-between; font-size: 14px; color: #aaa; margin-bottom: 10px; border-bottom: 1px solid #444; padding-bottom: 10px;}
         #log-box { height: 300px; background: #111; border: 2px solid #444; border-radius: 8px; padding: 15px; overflow-y: auto; text-align: left; margin-bottom: 20px; font-size: 16px; line-height: 1.6; }
-        .log-system { color: #8ab4f8; }
-        .log-player { color: #f28b82; }
-        .log-wolf { color: #ff5555; }
-        .log-seer { color: #55ffff; font-weight: bold; }
-        .log-witch { color: #ff55ff; }
+        .log-sys { color: #8ab4f8; }
         .log-death { color: #ff9900; font-weight: bold; }
         .controls { display: flex; justify-content: center; gap: 15px; flex-wrap: wrap; }
         button { padding: 12px 24px; font-size: 16px; cursor: pointer; border: none; border-radius: 8px; background: #3b82f6; color: white; font-weight: bold; transition: 0.2s; }
         button:hover { background: #2563eb; transform: translateY(-2px); }
-        .btn-kill { background: #ef4444; } .btn-kill:hover { background: #dc2626; }
-        .btn-save { background: #10b981; } .btn-save:hover { background: #059669; }
     </style>
 </head>
 <body>
     <div class="game-box">
         <div class="status-bar">
-            <span id="day-display">第 1 天</span>
-            <span id="alive-display">存活玩家: 1, 2, 3, 4, 5, 6</span>
+            <span id="day-display">等待玩家加入...</span>
+            <span id="alive-display">存活: -</span>
         </div>
-        <h1>🐺 狼人杀 - 全知全能版</h1>
+        <h1>🐺 狼人杀 - 沉浸式联机版</h1>
+        <h2 id="role-display" style="color: #ffd700; margin-top: -10px;">身份: 未分配</h2>
         <div id="log-box"></div>
         <div class="controls" id="controls"></div>
     </div>
 
     <script>
-        let state = { day: 1, phase: 'night', step: 'wolf', deadTonight: [], alivePlayers: [1,2,3,4,5,6] };
+        let view = null;
         const logBox = document.getElementById('log-box');
         const controls = document.getElementById('controls');
 
-        function log(text, className = 'log-system') {
+        function log(text, className = 'log-sys') {
             const p = document.createElement('p');
             p.className = className;
             p.innerHTML = text;
@@ -45,105 +40,61 @@
             logBox.scrollTop = logBox.scrollHeight;
         }
 
-        function createButtons(buttons) {
-            controls.innerHTML = '';
-            buttons.forEach(btn => {
-                const b = document.createElement('button');
-                b.innerText = btn.text;
-                b.className = btn.className || '';
-                b.onclick = btn.onClick;
-                controls.appendChild(b);
-            });
-        }
-
-        // ⚠️ 确保这里是你的地址
+        // 网址已经直接写死好了
         const ws = new WebSocket('wss://wolf-backend.3893613818.workers.dev');
 
         ws.onopen = () => {
-            log("✅ 已连接到全网联机服务器！", "log-system");
+            log("✅ 已连接服务器。等待其他玩家加入 (满6人自动发牌)...", "log-sys");
         };
 
         ws.onmessage = (event) => {
             const data = JSON.parse(event.data);
-            if (data.action === 'sync') {
-                state = data.state;
-                
-                // 增加防崩溃保护：如果没有 alivePlayers 就用默认的
-                if (!state.alivePlayers) {
-                    state.alivePlayers = [1,2,3,4,5,6];
-                }
-
-                document.getElementById('day-display').innerText = `第 ${state.day} 天 - ${state.phase === 'night' ? '夜晚' : '白天'}`;
-                document.getElementById('alive-display').innerText = `存活玩家: ${state.alivePlayers.join(', ')}`;
-                nextStep(); 
+            if (data.type === 'sys') {
+                log(data.msg, 'log-sys');
+            }
+            if (data.type === 'sync') {
+                view = data.view;
+                renderUI();
             }
         };
 
-        function nextStep() {
-            // 防止重复画界面
-            if (controls.innerHTML.includes('正在结算...')) {
-                 // 如果是正在结算，就不重复画按钮了
+        function renderUI() {
+            if (!view) return;
+
+            document.getElementById('day-display').innerText = `第 ${view.day} 天 - ${view.phase === 'night' ? '夜晚' : (view.phase === 'day' ? '白天' : '结束')}`;
+            document.getElementById('alive-display').innerText = `我是 ${view.myId} 号 | 存活: ${view.alive.join(', ')}`;
+            document.getElementById('role-display').innerText = `我的身份: ${view.myRole}`;
+
+            if (view.sysMsg) log(view.sysMsg, 'log-sys');
+
+            controls.innerHTML = '';
+
+            if (view.phase === 'over') {
+                log(`游戏结束！`, 'log-death');
+                return;
             }
 
-            if (state.phase === 'night') {
-                if (state.step === 'wolf') {
-                    log(`🌙 第 ${state.day} 天夜晚，狼人请睁眼。`, 'log-wolf');
-                    let btns = state.alivePlayers.map(id => {
-                        return { text: `🔪 刀 ${id} 号`, className: "btn-kill", onClick: () => sendAction('kill', id) };
-                    });
-                    createButtons(btns);
-                } 
-                else if (state.step === 'seer') {
-                    log(`🔮 预言家请睁眼，请查验。`, 'log-seer');
-                    if (state.seerResult) {
-                        log(state.seerResult, 'log-seer');
-                    }
-                    let btns = state.alivePlayers.map(id => {
-                        return { text: `查验 ${id} 号`, onClick: () => sendAction('check', id) };
-                    });
-                    createButtons(btns);
-                } 
-                else if (state.step === 'witch') {
-                    log(`🧪 女巫请睁眼，昨晚被刀的是 ${state.wolfTarget} 号。`, 'log-witch');
-                    let btns = [];
-                    
-                    if (state.witchHasAntidote && state.wolfTarget) {
-                        btns.push({ text: `💊 救 ${state.wolfTarget} 号`, className: "btn-save", onClick: () => sendAction('save') });
-                    }
-                    if (state.witchHasPoison) {
-                        if (state.alivePlayers.includes(4)) {
-                            btns.push({ text: "☠️ 毒 4 号", className: "btn-kill", onClick: () => sendAction('poison', 4) });
-                        }
-                    }
-                    btns.push({ text: "❌ 不救，跳过", onClick: () => sendAction('skip') });
-                    
-                    createButtons(btns);
-                }
-            } 
-            else if (state.phase === 'day') {
-                let deathMsg = [];
-                if (!state.witchSaved && state.wolfTarget !== null) deathMsg.push(`${state.wolfTarget} 号被狼人杀害`);
-                if (state.poisonTarget !== null) deathMsg.push(`${state.poisonTarget} 号被女巫毒杀`);
-                if (deathMsg.length > 0) {
-                    log(`☀️ 天亮了。昨晚：${deathMsg.join('，')}。`, 'log-death');
-                } else {
-                    log(`☀️ 天亮了。昨晚是平安夜。`, 'log-death');
+            if (view.showAction) {
+                if (view.phase === 'night') {
+                    if (view.step === 'seer' && view.seerResult) log(view.seerResult, 'log-sys');
+                    if (view.step === 'witch' && view.wolfTarget) log(`昨晚被刀的是 ${view.wolfTarget} 号`, 'log-death');
                 }
 
-                log(`🗳️ 请投票放逐一名玩家：`);
-                let btns = state.alivePlayers.map(id => {
-                    return { text: `投票给 ${id} 号`, onClick: () => sendAction('vote', id) };
+                view.btns.forEach(b => {
+                    const btn = document.createElement('button');
+                    btn.innerText = b.t;
+                    btn.onclick = () => {
+                        controls.innerHTML = '<p style="color:#aaa;">等待其他玩家...</p >';
+                        ws.send(JSON.stringify({ action: b.a, target: b.id }));
+                    };
+                    controls.appendChild(btn);
                 });
-                createButtons(btns);
+            } else {
+                if (view.phase === 'night') {
+                    log("天黑请闭眼...", 'log-sys');
+                }
             }
         }
-
-        function sendAction(action, target) {
-            controls.innerHTML = '<p style="color:#aaa;">正在结算...</p >'; 
-            ws.send(JSON.stringify({ action: action, target: target }));
-        }
-
-        log("游戏初始化完毕，正在连接服务器...");
     </script>
 </body>
 </html>
