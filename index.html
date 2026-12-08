@@ -67,7 +67,6 @@
             const data = JSON.parse(event.data);
             if (data.action === 'sync') {
                 state = data.state;
-                // 更新顶部存活状态
                 document.getElementById('day-display').innerText = `第 ${state.day} 天 - ${state.phase === 'night' ? '夜晚' : '白天'}`;
                 document.getElementById('alive-display').innerText = `存活玩家: ${state.alivePlayers.join(', ')}`;
                 nextStep(); 
@@ -85,7 +84,6 @@
                 } 
                 else if (state.step === 'seer') {
                     log(`🔮 预言家请睁眼，请查验。`, 'log-seer');
-                    // 如果后端已经返回了查验结果，就展示出来
                     if (state.seerResult) {
                         log(state.seerResult, 'log-seer');
                     }
@@ -102,7 +100,6 @@
                         btns.push({ text: `💊 救 ${state.wolfTarget} 号`, className: "btn-save", onClick: () => sendAction('save') });
                     }
                     if (state.witchHasPoison) {
-                        // 为了简化，毒药只演示毒 4 号
                         if (state.alivePlayers.includes(4)) {
                             btns.push({ text: "☠️ 毒 4 号", className: "btn-kill", onClick: () => sendAction('poison', 4) });
                         }
@@ -113,7 +110,6 @@
                 }
             } 
             else if (state.phase === 'day') {
-                // 日志播报死讯
                 let deathMsg = [];
                 if (!state.witchSaved && state.wolfTarget !== null) deathMsg.push(`${state.wolfTarget} 号被狼人杀害`);
                 if (state.poisonTarget !== null) deathMsg.push(`${state.poisonTarget} 号被女巫毒杀`);
@@ -134,6 +130,9 @@
         function sendAction(action, target) {
             controls.innerHTML = '<p style="color:#aaa;">正在结算...</p >'; 
             ws.send(JSON.stringify({ action: action, target: target }));
+        }
+
+        log("游戏初始化完毕，正在连接服务器...");
     </script>
 </body>
 </html>
