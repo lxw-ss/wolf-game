@@ -1,41 +1,50 @@
-const WebSocket = require('ws');
+// Cloudflare Worker 专用的 WebSocket 联机后端
+export default {
+  async fetch(request, env) {
+    // 检查是否是 WebSocket 升级请求
+    const upgradeHeader = request.headers.get('Upgrade');
+    if (upgradeHeader !== 'websocket') {
+      return new Response('请通过 WebSocket 连接', { status: 426 });
+    }
 
-// Render 会动态分配端口，所以必须这么写
-const port = process.env.PORT || 8080;
-const wss = new WebSocket.Server({ port: port });
+    // 建立 WebSocket 连接对
+    const [client, server] = Object.values(new WebSocketPair());
+    server.accept();
 
-let gameState = { day: 1, phase: 'night', step: 'wolf', deadTonight: [] };
+    // 全局游戏状态（这里简化处理，所有连接共享同一个状态）
+    // 在真实商业游戏中，这里会用 Durable Objects 来做房间隔离
+    let gameState = { day: 1, phase: 'night', step: 'wolf', deadTonight: [] };
 
-wss.on('connection', function connection(ws) {
-    console.log("有玩家连上了！");
-    // 玩家连上时，把当前游戏状态发给他
-    ws.send(JSON.stringify({ action: 'sync', state: gameState }));
+    // 发送初始状态给刚连上的玩家
+    server.send(JSON.stringify({ action: 'sync', state: gameState }));
 
-    ws.on('message', function incoming(message) {
-        const data = JSON.parse(message);
-        console.log("收到操作：", data);
+    // 接收玩家的消息
+    server.addEventListener('message', event => {
+      try {
+        const data = JSON.parse(event.data);
         
-        // 这里老师做了一个非常简单的逻辑模拟
+        // 简单的逻辑模拟
         if (data.action === 'kill') {
-            gameState.deadTonight = [data.target];
-            gameState.step = 'seer';
+          gameState.deadTonight = [data.target];
+          gameState.step = 'seer';
         } else if (data.action === 'check') {
-            gameState.step = 'witch';
+          gameState.step = 'witch';
         } else if (data.action === 'save' || data.action === 'skip') {
-            gameState.phase = 'day';
+          gameState.phase = 'day';
         } else if (data.action === 'vote') {
-            gameState.day++;
-            gameState.phase = 'night';
-            gameState.step = 'wolf';
-            gameState.deadTonight = [];
+          gameState.day++;
+          gameState.phase = 'night';
+          gameState.step = 'wolf';
+          gameState.deadTonight = [];
         }
 
-        // 把最新的状态广播给所有连接的玩家
-        wss.clients.forEach(function each(client) {
-            if (client.readyState === WebSocket.OPEN) {
-                client.send(JSON.stringify({ action: 'sync', state: gameState }));
-            }
-        });
+        // 把最新状态广播给当前连接
+        server.send(JSON.stringify({ action: 'sync', state: gameState }));
+      } catch (e) {
+        console.error(e);
+      }
     });
-});
-console.log("🚀 联机服务器已启动，监听端口: " + port);
+
+    return new Response(null, { status: 101, webSocket: client });
+  }
+};
