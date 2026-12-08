@@ -68,7 +68,8 @@
         // ==========================================
         // ⚠️ 等你在 Render 部署成功后，把下面的 localhost 换成你的真实网址！
         // 例如：const ws = new WebSocket('wss://wolf-game-abc.onrender.com');
-        const ws = new WebSocket('ws://localhost:8080');
+        // 这里等会儿要填 Render 给你的网址，咱们先随便写个占位符
+const ws = new WebSocket('wss://wolf-game.onrender.com');
 
         ws.onopen = () => {
             log("✅ 已连接到联机服务器！", "log-system");
