@@ -54,7 +54,7 @@
         // 核心联机模块：连接 Cloudflare 后端
         // ==========================================
         // 注意：等会儿你在 Cloudflare 部署成功后，要把这里的网址换成真实的
-        const ws = new WebSocket('wss://wolf-game.pages.dev/ws');
+        const ws = new WebSocket('wss://wolf-backend.3893613818.workers.dev');
 
         ws.onopen = () => {
             log("✅ 已连接到全网联机服务器！", "log-system");
