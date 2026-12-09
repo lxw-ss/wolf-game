@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
     <meta charset="UTF-8">
-    <title>狼人杀 - 沉浸式联机版</title>
+    <title>狼人杀 - 双人极简版</title>
     <style>
         body { background-color: #1e1e1e; color: #fff; font-family: 'Microsoft YaHei', sans-serif; text-align: center; margin-top: 30px; }
         .game-box { width: 800px; margin: 0 auto; background: #2d2d2d; padding: 20px 30px; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.5); }
@@ -21,7 +21,7 @@
             <span id="day-display">等待玩家加入...</span>
             <span id="alive-display">存活: -</span>
         </div>
-        <h1>🐺 狼人杀 - 沉浸式联机版</h1>
+        <h1>🐺 狼人杀 - 双人极简版</h1>
         <h2 id="role-display" style="color: #ffd700; margin-top: -10px;">身份: 未分配</h2>
         <div id="log-box"></div>
         <div class="controls" id="controls"></div>
@@ -40,11 +40,11 @@
             logBox.scrollTop = logBox.scrollHeight;
         }
 
-        // 网址已经直接写死好了
+        // 网址已经直接写死，不用改
         const ws = new WebSocket('wss://wolf-backend.3893613818.workers.dev');
 
         ws.onopen = () => {
-            log("✅ 已连接服务器。等待其他玩家加入 (满6人自动发牌)...", "log-sys");
+            log("✅ 已连接服务器。等待另一名玩家加入 (满2人自动发牌)...", "log-sys");
         };
 
         ws.onmessage = (event) => {
@@ -84,7 +84,7 @@
                     const btn = document.createElement('button');
                     btn.innerText = b.t;
                     btn.onclick = () => {
-                        controls.innerHTML = '<p style="color:#aaa;">等待其他玩家...</p >';
+                        controls.innerHTML = '<p style="color:#aaa;">等待结算...</p >';
                         ws.send(JSON.stringify({ action: b.a, target: b.id }));
                     };
                     controls.appendChild(btn);
